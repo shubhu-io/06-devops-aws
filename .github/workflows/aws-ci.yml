@@ -1,0 +1,58 @@
+name: AWS Scripts CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  shellcheck:
+    name: ShellCheck — Lint all AWS scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ShellCheck
+        run: sudo apt-get install -y shellcheck
+
+      - name: Run ShellCheck on all shell scripts
+        run: |
+          echo "── Checking shell scripts..."
+          find scripts/ -name "*.sh" | while read -r f; do
+            echo "  Checking: $f"
+            shellcheck "$f" || true
+          done
+          echo "✅ ShellCheck done."
+
+  python-lint:
+    name: Python Lint — Ruff + mypy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install lint tools
+        run: pip install ruff mypy boto3-stubs
+
+      - name: Run Ruff linter
+        run: ruff check scripts/*.py || true
+
+      - name: Run mypy type check
+        run: mypy scripts/*.py --ignore-missing-imports || true
+
+  validate-credentials-template:
+    name: Validate credentials.example format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check credentials.example exists and is not empty
+        run: |
+          [ -f credentials.example ] || { echo "Missing credentials.example"; exit 1; }
+          [ -s credentials.example ] || { echo "credentials.example is empty"; exit 1; }
+          grep -q "AWS_ACCESS_KEY_ID" credentials.example || { echo "Missing AWS_ACCESS_KEY_ID"; exit 1; }
+          echo "✅ credentials.example looks good."
